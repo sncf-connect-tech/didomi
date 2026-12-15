@@ -185,6 +185,8 @@ class DidomiSdkWeb {
         return sdk.getRequiredVendors().toDart.length - sdk.getRequiredVendors('iab').toDart.length;
       case 'reset':
         sdk.reset();
+        _events.refreshVendorFlags();
+        sdk.redisplayNoticeIfNeeded();
         return null;
       default:
         throw PlatformException(

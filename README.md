@@ -77,6 +77,17 @@ Provide a way to reopen the preferences, for example a button calling
   missing `purposes` or `vendors` map is treated as empty. To preserve other
   choices, use a transaction instead, e.g.
   `await DidomiSdk.openCurrentUserStatusTransaction().disablePurpose('analytics').commit()`.
+- `reset()` clears consent. If choices are needed again and neither the notice
+  nor preferences are visible, the plugin asks the Web SDK to redisplay the
+  notice when the required UI methods are available. The notice configuration
+  still applies. Read `currentUserStatus` after reset: the Web SDK may not
+  emit `consent.changed` for this operation.
+- Use the unprefixed Didomi ID for vendor listeners. Listeners registered before
+  readiness are attached once the SDK is ready. Flutter shares a single SDK
+  subscription per vendor. `removeVendorStatusListener(id)` removes all Flutter
+  listeners for that ID without removing the host page's listeners. When the SDK
+  lacks a removable subscription, Flutter compares `enabled` on `consent.changed`
+  and after `DidomiSdk.reset()`.
 
 | Area | Supported on web |
 | --- | --- |
@@ -84,7 +95,7 @@ Provide a way to reopen the preferences, for example a button calling
 | Consent | `shouldUserStatusBeCollected`, `isUserStatusPartial`, `currentUserStatus`, `applicableRegulation`, `setCurrentUserStatus`, `openCurrentUserStatusTransaction`, `reset` |
 | Notice and preferences | `isNoticeVisible`, `showPreferences` (purposes or vendors), SDK-managed buttons |
 | Partners | `requiredVendors`, `requiredVendorIds`, `requiredPurposeIds`, vendor counts. Vendor metadata is limited to IDs, names, policy URL, namespaces and purpose/feature lists. |
-| Events | Add/remove listeners for lifecycle, consent, notice and preferences visibility and supported clicks. Vendor listeners compare the vendor's `enabled` flag on `consent.changed`; use the unprefixed Didomi ID. |
+| Events | Add/remove listeners for lifecycle, consent, vendor status, notice and preferences visibility and supported clicks. |
 
 Other channel operations throw `PlatformException` with code `unsupported_on_web`
 once ready. In particular the [Web API](https://developers.didomi.io/cmp/web-sdk/reference/api)

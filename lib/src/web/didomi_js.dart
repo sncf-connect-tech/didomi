@@ -23,6 +23,13 @@ extension type _ReadyQueue(JSObject _) implements JSObject {
 extension type DidomiJs(JSObject _) implements JSObject {
   external void on(String event, JSFunction callback);
   external void off(String event, JSFunction callback);
+  @JS('addVendorStatusListener')
+  external JSAny? get _addVendor;
+  @JS('removeVendorStatusListener')
+  external JSAny? get _removeVendor;
+  bool get supportsVendorListeners => _addVendor.isA<JSFunction>() && _removeVendor.isA<JSFunction>();
+  external int addVendorStatusListener(String id, JSFunction callback);
+  external void removeVendorStatusListener(String id, int index);
   external NoticeJs get notice;
   external PreferencesJs get preferences;
   external bool shouldUserStatusBeCollected();
@@ -33,14 +40,34 @@ extension type DidomiJs(JSObject _) implements JSObject {
   external JSArray<JSString> getRequiredPurposeIds();
   external JSArray<JSObject> getRequiredVendors([String namespace]);
   external void reset();
+
+  /// Some SDK versions clear the choices without redisplaying the notice.
+  /// Leave the SDK in control if we cannot check both UI layers.
+  void redisplayNoticeIfNeeded() {
+    if (notice.canShow &&
+        preferences.canCheckVisibility &&
+        shouldUserStatusBeCollected() &&
+        !notice.isVisible() &&
+        !preferences.isVisible()) {
+      notice.show();
+    }
+  }
 }
 
 extension type NoticeJs(JSObject _) implements JSObject {
   external bool isVisible();
+  @JS('show')
+  external JSAny? get _show;
+  bool get canShow => _show.isA<JSFunction>();
+  external void show();
 }
 
 extension type PreferencesJs(JSObject _) implements JSObject {
   external void show(String view);
+  @JS('isVisible')
+  external JSAny? get _isVisible;
+  bool get canCheckVisibility => _isVisible.isA<JSFunction>();
+  external bool isVisible();
 }
 
 extension type TransactionJs(JSObject _) implements JSObject {

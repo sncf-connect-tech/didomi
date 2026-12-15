@@ -46,7 +46,10 @@ void main() {
     'isUserStatusPartial': (() => true).toJS,
     'notice': {'isVisible': (() => false).toJS},
     'preferences': {'show': ((String view) => calls.add(view)).toJS},
-    'reset': (() => calls.add('reset')).toJS,
+    'reset': (() {
+      partnerEnabled = false;
+      calls.add('reset');
+    }).toJS,
     'setCurrentUserStatus': ((JSObject data) {
       final choices = data.dartify() as Map;
       // Like the hosted SDK, require both objects and replace the whole
@@ -264,5 +267,16 @@ void main() {
     await expectLater(DidomiSdk.setUserAgreeToAll(),
         throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'unsupported_on_web')));
     expect(calls, isEmpty);
+  });
+
+  test('fallback detects a reset without consent.changed and ignores duplicate events', () async {
+    final observed = <bool>[];
+    partnerEnabled = true;
+    DidomiSdk.addVendorStatusListener('partner', (v) => observed.add(v.enabled));
+    addTearDown(() => DidomiSdk.removeVendorStatusListener('partner'));
+    await DidomiSdk.reset();
+    callbacks['consent.changed']!.callAsFunction();
+    await Future<void>.delayed(Duration.zero);
+    expect(observed, [false]);
   });
 }
