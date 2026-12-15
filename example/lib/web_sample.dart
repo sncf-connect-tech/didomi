@@ -5,7 +5,10 @@ import 'package:didomi_sdk/parameters/didomi_initialize_parameters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'widgets/get_required_purposes.dart';
 import 'widgets/get_required_vendors.dart';
+import 'widgets/show_hide_notice.dart';
+import 'widgets/show_hide_preferences.dart';
 
 /// The Web notice is configured by the tag in web/index.html.
 class WebSample extends StatefulWidget {
@@ -61,6 +64,42 @@ class _WebSampleState extends State<WebSample> {
     }
   }
 
+  Future<void> _showDetails(String id, {required bool isVendor}) async {
+    try {
+      final lines = <String>[];
+      if (isVendor) {
+        final vendor = await DidomiSdk.getVendor(id);
+        if (vendor != null) {
+          lines.addAll([
+            if (vendor.name != null) vendor.name!,
+            if (vendor.namespaces?.iab2 != null) 'IAB: ${vendor.namespaces!.iab2}',
+            'Purposes: ${vendor.purposeIds.join(', ')}',
+          ]);
+        }
+      } else {
+        final purpose = await DidomiSdk.getPurpose(id);
+        if (purpose != null) {
+          lines.addAll([
+            if (purpose.name != null) purpose.name!,
+            purpose.descriptionText ?? 'No translated description provided by the Web SDK.',
+          ]);
+        }
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(id),
+          scrollable: true,
+          content: Text(lines.isEmpty ? 'Not found in the current notice.' : lines.join('\n')),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        ),
+      );
+    } on PlatformException catch (error) {
+      _showError(error.message ?? error.code);
+    }
+  }
+
   @override
   void dispose() {
     DidomiSdk.removeEventListener(_listener);
@@ -95,13 +134,27 @@ class _WebSampleState extends State<WebSample> {
                   },
                   child: const Text('Reset consent'),
                 ),
+                ExpansionTile(
+                  title: const Text('Test notice and preference controls'),
+                  children: [ShowHideNotice(), ShowHidePreferences()],
+                ),
+                GetRequiredPurposes(),
                 GetRequiredVendors(),
+                const Text('Select a purpose or vendor to see its details.'),
                 const Text('Purposes'),
                 for (final purpose in status.purposes!.values)
-                  ListTile(title: Text(purpose.id), trailing: Text(purpose.enabled ? 'Enabled' : 'Disabled')),
+                  ListTile(
+                    title: Text(purpose.id),
+                    trailing: Text(purpose.enabled ? 'Enabled' : 'Disabled'),
+                    onTap: () => _showDetails(purpose.id, isVendor: false),
+                  ),
                 const Text('Vendors'),
                 for (final vendor in status.vendors!.values)
-                  ListTile(title: Text(vendor.id), trailing: Text(vendor.enabled ? 'Enabled' : 'Disabled')),
+                  ListTile(
+                    title: Text(vendor.id),
+                    trailing: Text(vendor.enabled ? 'Enabled' : 'Disabled'),
+                    onTap: () => _showDetails(vendor.id, isVendor: true),
+                  ),
               ],
             ],
           ),

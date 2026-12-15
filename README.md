@@ -88,17 +88,32 @@ Provide a way to reopen the preferences, for example a button calling
   listeners for that ID without removing the host page's listeners. When the SDK
   lacks a removable subscription, Flutter compares `enabled` on `consent.changed`
   and after `DidomiSdk.reset()`.
+- `showNotice()` checks whether collection is needed and avoids reopening an
+  existing notice or covering preferences. Use `showPreferences()` to revisit
+  a completed choice. Wait for the corresponding visibility event if you need
+  to know when the UI has appeared or disappeared.
+- `getPurpose` and `getVendor` only search the current notice's required items
+  and return `null` for other IDs. Vendor lookup accepts a Didomi ID, source
+  ID (e.g. `c:shop`) or IAB ID, in that order. Use the returned `Vendor.id`
+  for consent operations.
+- Purpose text uses the SDK language, then its base language, then English
+  when translations are available. Unresolved IAB translation keys are exposed
+  as `null` rather than labels. Use `purpose.name ?? purpose.id` for display.
 
 | Area | Supported on web |
 | --- | --- |
 | Lifecycle | `initializeWithParameters`, `isReady`, `onReady`, `onError`, `setupUI` |
 | Consent | `shouldUserStatusBeCollected`, `isUserStatusPartial`, `currentUserStatus`, `applicableRegulation`, `setCurrentUserStatus`, `openCurrentUserStatusTransaction`, `reset` |
-| Notice and preferences | `isNoticeVisible`, `showPreferences` (purposes or vendors), SDK-managed buttons |
-| Partners | `requiredVendors`, `requiredVendorIds`, `requiredPurposeIds`, vendor counts. Vendor metadata is limited to IDs, names, policy URL, namespaces and purpose/feature lists. |
+| Notice and preferences | `showNotice`, `hideNotice`, `isNoticeVisible`, `showPreferences` (purposes or vendors), `hidePreferences`, `isPreferencesVisible`, SDK-managed buttons |
+| Purposes | `requiredPurposes`, `requiredPurposeIds`, `getPurpose` |
+| Partners | `requiredVendors`, `requiredVendorIds`, `getVendor`, vendor counts. Vendor metadata is limited to IDs, names, policy URL, namespaces and purpose/feature lists. |
 | Events | Add/remove listeners for lifecycle, consent, vendor status, notice and preferences visibility and supported clicks. |
 
-Other channel operations throw `PlatformException` with code `unsupported_on_web`
-once ready. In particular the [Web API](https://developers.didomi.io/cmp/web-sdk/reference/api)
+Some Web SDK methods, including `notice.show`, `notice.hide`, `preferences.hide`,
+`preferences.isVisible` and `getRequiredPurposes`, are not listed in the public
+Web reference. The plugin checks their availability at runtime. Missing methods
+and unsupported channel operations throw `PlatformException` with code
+`unsupported_on_web` once ready. In particular the [Web API](https://developers.didomi.io/cmp/web-sdk/reference/api)
 does not promise the boolean result required by `setUserAgreeToAll` and
 `setUserDisagreeToAll`; use the built-in buttons. `setLogLevel` is native-only
 and throws `UnsupportedError` on web.
@@ -112,6 +127,8 @@ Clone this repository and open the `example/` folder.
 Paste your test tag in `example/web/index.html` and run `flutter run -d chrome`
 from `example/`. Use a domain targeted by your Web notice. Check the first visit,
 acceptance, refusal, page reload, changing preferences and resetting consent.
+Expand **Test notice and preference controls** to exercise visibility and closing.
+Select any purpose or vendor in the list to inspect its details.
 Without a tag the example displays setup instructions and the timeout message.
 
 From the repository root, exercise the Flutter channels against a simulated

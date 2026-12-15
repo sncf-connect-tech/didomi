@@ -18,6 +18,7 @@ extension VendorListPrettyPrint on List<Vendor> {
 }
 
 extension PurposeListPrettyPrint on List<Purpose> {
-  /// Extension method used to return readable Purpose content.
-  String joinToString({String separator = _separator}) => this.map((purpose) => purpose.name).join(separator);
+  /// Some notices expose only a purpose ID with no localised text.
+  String joinToString({String separator = _separator}) =>
+      map((purpose) => purpose.name ?? purpose.id ?? 'Unknown purpose').join(separator);
 }
