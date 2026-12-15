@@ -262,7 +262,9 @@ class DidomiSdk {
     return CurrentUserStatus.fromJson(result);
   }
 
-  /// Set the current user consent status as a CurrentUserStatus object
+  /// Replaces the current user choices. Missing purpose or vendor maps are
+  /// treated as empty, so omitted choices can be cleared. To change only
+  /// specific choices, use [openCurrentUserStatusTransaction] instead.
   static Future<bool> setCurrentUserStatus(CurrentUserStatus currentUserStatus) async =>
       await _channel.invokeMethod("setCurrentUserStatus", {
         "purposes": currentUserStatus.purposesAsJson(),

@@ -73,6 +73,10 @@ Provide a way to reopen the preferences, for example a button calling
   the first `notice.shown`, are not replayed. Use `isNoticeVisible` and
   `currentUserStatus` for the initial state. `onError` covers attachment errors,
   not individual HTTP calls.
+- `setCurrentUserStatus` **replaces** the selection, just like on mobile. A
+  missing `purposes` or `vendors` map is treated as empty. To preserve other
+  choices, use a transaction instead, e.g.
+  `await DidomiSdk.openCurrentUserStatusTransaction().disablePurpose('analytics').commit()`.
 
 | Area | Supported on web |
 | --- | --- |
@@ -99,8 +103,13 @@ from `example/`. Use a domain targeted by your Web notice. Check the first visit
 acceptance, refusal, page reload, changing preferences and resetting consent.
 Without a tag the example displays setup instructions and the timeout message.
 
-From the repository root, run `flutter test --platform chrome test/web` to
-exercise the real Flutter channels against a simulated Web SDK without a notice.
+From the repository root, exercise the Flutter channels against a simulated
+Web SDK without a notice in both JavaScript and WebAssembly:
+
+```sh
+flutter test --platform chrome test/web
+flutter test --platform chrome --wasm test/web
+```
 
 ## Integration tests
 

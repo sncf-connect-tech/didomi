@@ -25,7 +25,8 @@ void main() {
   final parameters = DidomiInitializeParameters(apiKey: 'mobile-key');
   final callbacks = <String, JSFunction>{};
   final calls = <Object?>[];
-  var enabled = false;
+  var analyticsEnabled = true;
+  var partnerEnabled = false;
   var registrations = 0;
   final sdk = {
     'on': ((String name, JSFunction callback) {
@@ -35,10 +36,10 @@ void main() {
           'regulation': 'GDPR',
           'user_id': 'visitor',
           'purposes': {
-            'analytics': {'enabled': true}
+            'analytics': {'enabled': analyticsEnabled}
           },
           'vendors': {
-            'partner': {'enabled': enabled}
+            'partner': {'enabled': partnerEnabled}
           },
         }.jsify()).toJS,
     'shouldUserStatusBeCollected': (() => true).toJS,
@@ -47,25 +48,51 @@ void main() {
     'preferences': {'show': ((String view) => calls.add(view)).toJS},
     'reset': (() => calls.add('reset')).toJS,
     'setCurrentUserStatus': ((JSObject data) {
-      calls.add(data.dartify());
-      return false;
+      final choices = data.dartify() as Map;
+      // Like the hosted SDK, require both objects and replace the whole
+      // selection. This fixture has one optional purpose and one vendor.
+      final purposes = choices['purposes'] as Map;
+      final vendors = choices['vendors'] as Map;
+      final analytics = purposes['analytics']?['enabled'] == true;
+      final partner = vendors['partner']?['enabled'] == true;
+      final changed = analyticsEnabled != analytics || partnerEnabled != partner;
+      analyticsEnabled = analytics;
+      partnerEnabled = partner;
+      calls.add(choices);
+      return changed;
     }).toJS,
     'getRequiredVendors': (() => [
           {
             'namespace': 'iab',
             'id': 12,
             'didomiId': 'partner',
-            'purposeIds': ['analytics']
+            'purposeIds': ['analytics'],
+            'featureIds': [12, '0012'],
           },
         ].jsify()).toJS,
-    'openCurrentUserStatusTransaction': (() => {
-          'enablePurposes': ((JSArray ids) => calls.add(['enable', ids.dartify()])).toJS,
-          'disableVendors': ((JSArray ids) => calls.add(['disable', ids.dartify()])).toJS,
-          'commit': (() {
-            calls.add('commit');
-            return true;
-          }).toJS,
-        }.jsify()).toJS,
+    'openCurrentUserStatusTransaction': (() {
+      var nextAnalytics = analyticsEnabled;
+      var nextPartner = partnerEnabled;
+      return {
+        'enablePurposes': ((JSArray ids) {
+          final selection = ids.dartify() as List;
+          calls.add(['enable', selection]);
+          if (selection.contains('analytics')) nextAnalytics = true;
+        }).toJS,
+        'disableVendors': ((JSArray ids) {
+          final selection = ids.dartify() as List;
+          calls.add(['disable', selection]);
+          if (selection.contains('partner')) nextPartner = false;
+        }).toJS,
+        'commit': (() {
+          calls.add('commit');
+          final changed = nextAnalytics != analyticsEnabled || nextPartner != partnerEnabled;
+          analyticsEnabled = nextAnalytics;
+          partnerEnabled = nextPartner;
+          return changed;
+        }).toJS,
+      }.jsify();
+    }).toJS,
   }.jsify();
 
   setUpAll(() async {
@@ -88,7 +115,11 @@ void main() {
   });
 
   tearDownAll(() => readyQueue = null);
-  setUp(calls.clear);
+  setUp(() {
+    calls.clear();
+    analyticsEnabled = true;
+    partnerEnabled = false;
+  });
 
   test('attaches once, including late onReady subscriptions', () async {
     await DidomiSdk.initializeWithParameters(parameters);
@@ -116,22 +147,66 @@ void main() {
     expect(vendor.namespaces!.iab2, '12');
     expect(vendor.id, 'partner');
     expect(status.vendors![vendor.id]!.id, 'partner');
-    expect(vendor.featureIds, isEmpty);
+    expect(vendor.featureIds, ['12', '0012']);
+    expect(vendor.specialFeatureIds, isEmpty);
   });
 
-  test('passes a partial update and preserves an unchanged result', () async {
+  test('purpose-only replacement clears previous vendor choices, then returns false when repeated', () async {
+    partnerEnabled = true;
     final update = CurrentUserStatus(purposes: {
       'analytics': PurposeStatus(id: 'analytics', enabled: true),
     });
-    expect(await DidomiSdk.setCurrentUserStatus(update), isFalse);
+    expect(await DidomiSdk.setCurrentUserStatus(update), isTrue);
     expect(calls.single, {
       'purposes': {
         'analytics': {'id': 'analytics', 'enabled': true}
+      },
+      'vendors': {},
+    });
+    final status = await DidomiSdk.currentUserStatus;
+    expect(status.purposes!['analytics']!.enabled, isTrue);
+    expect(status.vendors!['partner']!.enabled, isFalse);
+    expect(await DidomiSdk.setCurrentUserStatus(update), isFalse);
+  });
+
+  test('vendor-only replacement sends an empty purposes object', () async {
+    final update = CurrentUserStatus(vendors: {
+      'partner': VendorStatus(id: 'partner', enabled: true),
+    });
+    expect(await DidomiSdk.setCurrentUserStatus(update), isTrue);
+    expect(calls.single, {
+      'purposes': {},
+      'vendors': {
+        'partner': {'id': 'partner', 'enabled': true}
+      },
+    });
+    expect((await DidomiSdk.currentUserStatus).purposes!['analytics']!.enabled, isFalse);
+  });
+
+  test('empty selections and omitted selections send the same replacement', () async {
+    expect(await DidomiSdk.setCurrentUserStatus(CurrentUserStatus()), isTrue);
+    expect(await DidomiSdk.setCurrentUserStatus(CurrentUserStatus(purposes: {}, vendors: {})), isFalse);
+    expect(calls, hasLength(2));
+    expect(calls, everyElement(equals({'purposes': {}, 'vendors': {}})));
+  });
+
+  test('sends both choices in one call and preserves explicit false values', () async {
+    final status = await DidomiSdk.currentUserStatus;
+    status.purposes!['analytics']!.enabled = false;
+    status.vendors!['partner']!.enabled = true;
+    expect(await DidomiSdk.setCurrentUserStatus(status), isTrue);
+    expect(calls.single, {
+      'purposes': {
+        'analytics': {'id': 'analytics', 'enabled': false}
+      },
+      'vendors': {
+        'partner': {'id': 'partner', 'enabled': true}
       },
     });
   });
 
   test('batches only the final choices into a single JS commit', () async {
+    partnerEnabled = true;
     final transaction = DidomiSdk.openCurrentUserStatusTransaction()
       ..disablePurpose('analytics')
       ..enablePurpose('analytics')
@@ -151,6 +226,16 @@ void main() {
     ]);
   });
 
+  test('a targeted transaction keeps other choices and reports repeated commits', () async {
+    partnerEnabled = true;
+    Future<bool> disablePartner() => DidomiSdk.openCurrentUserStatusTransaction().disableVendor('partner').commit();
+    expect(await disablePartner(), isTrue);
+    final status = await DidomiSdk.currentUserStatus;
+    expect(status.purposes!['analytics']!.enabled, isTrue);
+    expect(status.vendors!['partner']!.enabled, isFalse);
+    expect(await disablePartner(), isFalse);
+  });
+
   test('dispatches categories and only changed, subscribed vendor flags', () async {
     final observed = <Object>[];
     final listener = EventListener();
@@ -163,13 +248,13 @@ void main() {
     callbacks['notice.shown']!.callAsFunction();
     callbacks['preferences.clickpurposeagree']!
         .callAsFunction(null, {'category': true, 'purposeId': 'statistics'}.jsify());
-    enabled = true;
+    partnerEnabled = true;
     callbacks['consent.changed']!.callAsFunction(null, {'action': 'click'}.jsify());
     callbacks['consent.changed']!.callAsFunction();
     await Future<void>.delayed(Duration.zero);
     DidomiSdk.removeVendorStatusListener('partner');
     DidomiSdk.removeEventListener(listener);
-    enabled = false;
+    partnerEnabled = false;
     callbacks['consent.changed']!.callAsFunction();
     await Future<void>.delayed(Duration.zero);
     expect(observed, ['shown', 'statistics', 'changed', true, 'changed']);

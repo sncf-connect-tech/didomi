@@ -162,7 +162,12 @@ class DidomiSdkWeb {
       case 'getApplicableRegulation':
         return currentStatus(sdk)['regulation'] as String;
       case 'setCurrentUserStatus':
-        final choices = {...args}..removeWhere((_, value) => value == null);
+        // This is a replacement, just like the Android and iOS bridges. The
+        // Web SDK enumerates both maps even if only one was supplied in Dart.
+        final choices = {
+          'purposes': args['purposes'] ?? const {},
+          'vendors': args['vendors'] ?? const {},
+        };
         return sdk.setCurrentUserStatus(choices.jsify() as JSObject);
       case 'commitCurrentUserStatusTransaction':
         return commitTransaction(sdk, args);

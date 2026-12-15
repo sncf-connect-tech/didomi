@@ -31,6 +31,10 @@ Map<String, Object> _statuses(Map raw) => {
         },
     };
 
+// JS numbers can become doubles on Wasm. Keep integral IDs identical across
+// compilers without changing string IDs such as "0012".
+String _idString(Object id) => id is double && id == id.truncateToDouble() ? id.toInt().toString() : id.toString();
+
 /// A Web vendor's `id` may be numeric or prefixed. The consent APIs take
 /// the unprefixed Didomi ID, not that network-specific identifier.
 List<Map<String, Object?>> requiredVendors(DidomiJs sdk) {
@@ -43,7 +47,7 @@ List<Map<String, Object?>> requiredVendors(DidomiJs sdk) {
         'policyUrl': vendor['policyUrl'],
         'namespaces': {
           'num': vendor['namespaces']?['num'],
-          if (vendor['namespace'] == 'iab') 'iab2': vendor['id']?.toString(),
+          if (vendor['namespace'] == 'iab' && vendor['id'] != null) 'iab2': _idString(vendor['id']),
         },
         for (final key in const [
           'purposeIds',
@@ -53,7 +57,7 @@ List<Map<String, Object?>> requiredVendors(DidomiJs sdk) {
           'specialPurposeIds',
           'specialFeatureIds',
         ])
-          key: (vendor[key] as List? ?? const []).map((id) => id.toString()).toList(),
+          key: (vendor[key] as List? ?? const []).map((id) => _idString(id)).toList(),
       },
   ];
 }

@@ -52,6 +52,7 @@ jobs:
           channel: "stable"
       - run: flutter pub get
       - run: flutter test --platform chrome test/web
+      - run: flutter test --platform chrome --wasm test/web
       - run: flutter build web --no-deprecated-js-interop
         working-directory: ./example
       - run: flutter build web --wasm
