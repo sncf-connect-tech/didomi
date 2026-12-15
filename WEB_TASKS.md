@@ -34,16 +34,21 @@ Live Wasm check: all 34 unnamed vendors displayed their IDs. Two early Flutter
 listeners received each change once, and unsubscribing preserved the host
 page's listener. Each of two resets redisplayed the notice exactly once.
 
-## P1 — additional APIs (deferred)
+## P1 — additional APIs
 
-- [ ] **WEB-05** Confirm the Web SDK contract, then implement `showNotice` and
+- [x] **WEB-05** Confirm the Web SDK contract, then implement `showNotice` and
   `hideNotice`; test visibility and event order.
-- [ ] **WEB-06** Implement and test `hidePreferences` and `isPreferencesVisible`
+- [x] **WEB-06** Implement and test `hidePreferences` and `isPreferencesVisible`
   after confirming support for the Web SDK methods.
-- [ ] **WEB-07** Map `requiredPurposes` and `getPurpose` including unknown IDs
+- [x] **WEB-07** Map `requiredPurposes` and `getPurpose` including unknown IDs
   and localized names/descriptions.
-- [ ] **WEB-08** Verify `getVendor` across IAB, custom and Didomi namespaces.
+- [x] **WEB-08** Verify `getVendor` across IAB, custom and Didomi namespaces.
   Distinguish source IDs for lookup from unprefixed Didomi IDs for consent.
+
+Live Wasm check: verified the notice guard after acceptance, visibility events
+for both preference views, 14 required purposes and 154 ID lookups for 77
+vendors across all three namespaces. The SDK supplied localized custom text
+and unresolved IAB keys; the sample displays the purpose ID when text is absent.
 
 ## P2 — repeatable live checks
 
