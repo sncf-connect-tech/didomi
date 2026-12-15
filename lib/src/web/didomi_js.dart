@@ -38,17 +38,22 @@ extension type DidomiJs(JSObject _) implements JSObject {
   external bool setCurrentUserStatus(JSObject status);
   external TransactionJs openCurrentUserStatusTransaction();
   external JSArray<JSString> getRequiredPurposeIds();
+  @JS('getRequiredPurposes')
+  external JSAny? get _getRequiredPurposes;
+  bool get canReadPurposes => _getRequiredPurposes.isA<JSFunction>();
+  external JSArray<JSObject> getRequiredPurposes();
+  @JS('getLanguage')
+  external JSAny? get _getLanguage;
+  external String? getLanguage();
+  String? get language => _getLanguage.isA<JSFunction>() ? getLanguage() : null;
   external JSArray<JSObject> getRequiredVendors([String namespace]);
   external void reset();
 
-  /// Some SDK versions clear the choices without redisplaying the notice.
-  /// Leave the SDK in control if we cannot check both UI layers.
-  void redisplayNoticeIfNeeded() {
-    if (notice.canShow &&
-        preferences.canCheckVisibility &&
-        shouldUserStatusBeCollected() &&
-        !notice.isVisible() &&
-        !preferences.isVisible()) {
+  bool get canShowNotice => notice.canShow && preferences.canCheckVisibility;
+
+  /// Unlike Flutter's showNotice, the JS method can reopen a completed notice.
+  void showNoticeIfNeeded() {
+    if (shouldUserStatusBeCollected() && !notice.isVisible() && !preferences.isVisible()) {
       notice.show();
     }
   }
@@ -60,6 +65,10 @@ extension type NoticeJs(JSObject _) implements JSObject {
   external JSAny? get _show;
   bool get canShow => _show.isA<JSFunction>();
   external void show();
+  @JS('hide')
+  external JSAny? get _hide;
+  bool get canHide => _hide.isA<JSFunction>();
+  external void hide();
 }
 
 extension type PreferencesJs(JSObject _) implements JSObject {
@@ -68,6 +77,10 @@ extension type PreferencesJs(JSObject _) implements JSObject {
   external JSAny? get _isVisible;
   bool get canCheckVisibility => _isVisible.isA<JSFunction>();
   external bool isVisible();
+  @JS('hide')
+  external JSAny? get _hide;
+  bool get canHide => _hide.isA<JSFunction>();
+  external void hide();
 }
 
 extension type TransactionJs(JSObject _) implements JSObject {

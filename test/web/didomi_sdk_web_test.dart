@@ -27,6 +27,15 @@ void main() {
   final calls = <Object?>[];
   var analyticsEnabled = true;
   var partnerEnabled = false;
+  var language = 'fr-CA';
+  var vendors = <Map<String, Object>>[];
+  const iabVendor = {
+    'namespace': 'iab',
+    'id': 12,
+    'didomiId': 'partner',
+    'purposeIds': ['analytics'],
+    'featureIds': [12, '0012'],
+  };
   var registrations = 0;
   final sdk = {
     'on': ((String name, JSFunction callback) {
@@ -64,15 +73,17 @@ void main() {
       calls.add(choices);
       return changed;
     }).toJS,
-    'getRequiredVendors': (() => [
+    'getLanguage': (() => language).toJS,
+    'getRequiredPurposes': (() => [
           {
-            'namespace': 'iab',
-            'id': 12,
-            'didomiId': 'partner',
-            'purposeIds': ['analytics'],
-            'featureIds': [12, '0012'],
+            'id': 'analytics',
+            'name': {'fr': 'Statistiques', 'fr-CA': 'Mesure', 'en': 'Analytics'},
+            'description': {'fr': 'Audience', 'en': 'Measure visits'},
           },
+          {'id': 'cookies', 'name': 'purpose_1_name', 'description': 'purpose_1_description'},
+          {'id': 'device', 'name': 'Device', 'description': 'special_feature_2_description'},
         ].jsify()).toJS,
+    'getRequiredVendors': (() => vendors.jsify()).toJS,
     'openCurrentUserStatusTransaction': (() {
       var nextAnalytics = analyticsEnabled;
       var nextPartner = partnerEnabled;
@@ -122,6 +133,8 @@ void main() {
     calls.clear();
     analyticsEnabled = true;
     partnerEnabled = false;
+    language = 'fr-CA';
+    vendors = [iabVendor];
   });
 
   test('attaches once, including late onReady subscriptions', () async {
@@ -152,6 +165,55 @@ void main() {
     expect(status.vendors![vendor.id]!.id, 'partner');
     expect(vendor.featureIds, ['12', '0012']);
     expect(vendor.specialFeatureIds, isEmpty);
+  });
+
+  test('reads required purposes in the current language without exposing SDK translation keys', () async {
+    final purposes = await DidomiSdk.requiredPurposes;
+    expect(purposes.map((p) => p.id), ['analytics', 'cookies', 'device']);
+    expect(purposes.first.name, 'Mesure');
+    expect(purposes.first.descriptionText, 'Audience');
+    expect(purposes[1].name, isNull);
+    expect(purposes[1].descriptionText, isNull);
+    expect(purposes.last.name, 'Device');
+    expect(purposes.last.descriptionText, isNull);
+    expect((await DidomiSdk.getPurpose('analytics'))!.name, purposes.first.name);
+    language = 'de';
+    expect((await DidomiSdk.getPurpose('analytics'))!.descriptionText, 'Measure visits');
+    expect(await DidomiSdk.getPurpose('unknown'), isNull);
+  });
+
+  test('restricts vendor aliases to this notice and returns the canonical Didomi ID', () async {
+    vendors.addAll([
+      {'namespace': 'custom', 'id': 'c:shop', 'didomiId': 'shop', 'name': 'My shop'},
+      {
+        'namespace': 'didomi',
+        'id': 'search',
+        'didomiId': 'search',
+        'namespaces': {'iab2': 755}
+      },
+    ]);
+    expect((await DidomiSdk.getVendor('12'))!.id, 'partner');
+    expect((await DidomiSdk.getVendor('partner'))!.namespaces!.iab2, '12');
+    expect((await DidomiSdk.getVendor('c:shop'))!.id, 'shop');
+    expect((await DidomiSdk.getVendor('shop'))!.name, 'My shop');
+    expect((await DidomiSdk.getVendor('755'))!.id, 'search');
+    expect((await DidomiSdk.getVendor('search'))!.namespaces!.iab2, '755');
+    expect(await DidomiSdk.getVendor('unknown'), isNull);
+
+    // A canonical vendor ID takes precedence over another vendor's numeric alias.
+    vendors.add({'namespace': 'custom', 'id': 'c:12', 'didomiId': '12'});
+    expect((await DidomiSdk.getVendor('12'))!.id, '12');
+  });
+
+  test('reports unavailable optional SDK methods explicitly', () async {
+    for (final call in [
+      DidomiSdk.showNotice,
+      DidomiSdk.hideNotice,
+      DidomiSdk.hidePreferences,
+      () => DidomiSdk.isPreferencesVisible,
+    ]) {
+      await expectLater(call(), throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'unsupported_on_web')));
+    }
   });
 
   test('purpose-only replacement clears previous vendor choices, then returns false when repeated', () async {

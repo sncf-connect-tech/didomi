@@ -152,11 +152,26 @@ class DidomiSdkWeb {
         return sdk.shouldUserStatusBeCollected();
       case 'isUserStatusPartial':
         return sdk.isUserStatusPartial();
+      case 'showNotice':
+        if (!sdk.canShowNotice) break;
+        sdk.showNoticeIfNeeded();
+        return null;
+      case 'hideNotice':
+        if (!sdk.notice.canHide) break;
+        sdk.notice.hide();
+        return null;
       case 'isNoticeVisible':
         return sdk.notice.isVisible();
       case 'showPreferences':
         sdk.preferences.show(args['view'] as String);
         return null;
+      case 'hidePreferences':
+        if (!sdk.preferences.canHide) break;
+        sdk.preferences.hide();
+        return null;
+      case 'isPreferencesVisible':
+        if (!sdk.preferences.canCheckVisibility) break;
+        return sdk.preferences.isVisible();
       case 'getCurrentUserStatus':
         return currentStatus(sdk);
       case 'getApplicableRegulation':
@@ -173,8 +188,17 @@ class DidomiSdkWeb {
         return commitTransaction(sdk, args);
       case 'getRequiredPurposeIds':
         return sdk.getRequiredPurposeIds().dartify();
+      case 'getRequiredPurposes':
+        if (!sdk.canReadPurposes) break;
+        return requiredPurposes(sdk).toList();
+      case 'getPurpose':
+        if (!sdk.canReadPurposes) break;
+        final id = args['purposeId'] as String;
+        return requiredPurposes(sdk).where((purpose) => purpose['id'] == id).firstOrNull;
       case 'getRequiredVendors':
         return requiredVendors(sdk);
+      case 'getVendor':
+        return requiredVendor(sdk, args['vendorId'] as String);
       case 'getRequiredVendorIds':
         return requiredVendors(sdk).map((v) => v['id']).toList();
       case 'getTotalVendorCount':
@@ -186,11 +210,10 @@ class DidomiSdkWeb {
       case 'reset':
         sdk.reset();
         _events.refreshVendorFlags();
-        sdk.redisplayNoticeIfNeeded();
+        if (sdk.canShowNotice) sdk.showNoticeIfNeeded();
         return null;
-      default:
-        throw PlatformException(
-            code: 'unsupported_on_web', message: '${call.method} is not supported by Didomi Flutter on web.');
     }
+    throw PlatformException(
+        code: 'unsupported_on_web', message: '${call.method} is not supported by Didomi Flutter on web.');
   }
 }

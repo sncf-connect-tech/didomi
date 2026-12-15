@@ -329,14 +329,17 @@ class DidomiSdk {
     return EntitiesHelper.toVendors(result);
   }
 
-  /// Get a purpose by its id.
+  /// Returns a required purpose, or null if it is not part of the notice.
+  /// On web, untranslated SDK keys yield null names or descriptions.
   static Future<Purpose?> getPurpose(String purposeId) async {
     final dynamic result = await _channel.invokeMethod("getPurpose", {"purposeId": purposeId});
     if (result == null) return null;
     return Purpose.fromJson(result);
   }
 
-  /// Get a vendor by its id.
+  /// Returns a required vendor, or null if it is not part of the notice.
+  /// On web, lookups accept Didomi IDs, source IDs and IAB IDs. Use the
+  /// returned [Vendor.id] for consent operations and status listeners.
   static Future<Vendor?> getVendor(String vendorId) async {
     final dynamic result = await _channel.invokeMethod("getVendor", {"vendorId": vendorId});
     if (result == null) return null;
