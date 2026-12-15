@@ -4,13 +4,16 @@ version: 2.40.0
 repository: https://github.com/didomi/flutter
 
 environment:
-  sdk: ">=2.12.0 <4.0.0"
+  sdk: ">=3.4.0 <4.0.0"
   # Flutter 3.44.0 is required on iOS: the plugin is only distributed with Swift Package Manager and depends on FlutterFramework
   flutter: ">=3.44.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  web: ^1.0.0
 
 dev_dependencies:
   integration_test:
@@ -34,6 +37,9 @@ flutter:
         pluginClass: DidomiPlugin
       ios:
         pluginClass: DidomiSdkPlugin
+      web:
+        pluginClass: DidomiSdkWeb
+        fileName: didomi_sdk_web.dart
 
   # To add assets to your plugin package, add an assets section, like this:
   # assets:

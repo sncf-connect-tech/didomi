@@ -12,6 +12,7 @@ import 'package:didomi_sdk/parameters/didomi_user_parameters.dart';
 import 'package:didomi_sdk/parameters/didomi_widget_parameters.dart';
 import 'package:didomi_sdk/parameters/user_auth_params.dart';
 import 'package:didomi_sdk/transactions/current_user_status_transaction.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 import 'constants.dart';
@@ -45,7 +46,7 @@ class DidomiSdk {
         "remoteConfigurationURL": remoteConfigurationURL,
         "providerId": providerId,
         "disableDidomiRemoteConfig": disableDidomiRemoteConfig,
-        "languageCode": languageCode ?? Platform.localeName,
+        "languageCode": languageCode ?? (kIsWeb ? null : Platform.localeName),
         "noticeId": noticeId,
         "androidTvNoticeId": androidTvNoticeId,
         "androidTvEnabled": androidTvEnabled,
@@ -55,6 +56,10 @@ class DidomiSdk {
       });
 
   /// Initialize the SDK by using a `DidomiInitializeParameters` object
+  ///
+  /// On web the Didomi Console tag in the page's head configures and loads
+  /// the SDK. This attaches Flutter to that instance. Wait for [onReady]
+  /// before reading consent, even after this future has completed.
   static Future<void> initializeWithParameters(DidomiInitializeParameters didomiInitializeParameters) async =>
       await _channel.invokeMethod("initializeWithParameters", {
         "jsonDidomiInitializeParameters": didomiInitializeParameters.toJson(),
@@ -115,6 +120,7 @@ class DidomiSdk {
   }
 
   /// Setup the UI and show the notice if needed
+  /// On web the page's Didomi SDK manages the notice automatically.
   static Future<void> setupUI() async {
     await _channel.invokeMethod('setupUI');
   }
