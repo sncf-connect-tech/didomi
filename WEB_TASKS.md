@@ -16,11 +16,25 @@ behavior has been verified. Run the Chrome tests in both modes (see [README](REA
   `dart.tool.dart2wasm`, first visit, acceptance, preferences, refusal, reload,
   replacements and targeted changes through the Dart API.
 
-Verified locally with Flutter 3.50.1 and Chrome: 11 tests passed per compiler.
+Verified locally with Flutter 3.50.1 and Chrome in both compilation modes.
 In the live Wasm run, a vendor transaction changed one vendor and no purposes;
 repeating it returned `false`. The real-notice run is separate from CI.
 
-## P1 — API coverage and behavior
+## P1 — improvements to existing behavior
+
+- [x] **WEB-09** Use the Didomi ID as the display label when a partner name
+  is missing in the example. Verify the visible result on the real notice.
+- [x] **WEB-10** Share one subscription per vendor, verify early registration,
+  removal by index and host listener isolation. Keep a fallback for SDKs
+  without removable subscriptions.
+- [x] **WEB-11** Handle `reset()` without requiring a reload. Ask the SDK to
+  display the notice only if collection is needed and neither layer is open.
+
+Live Wasm check: all 34 unnamed vendors displayed their IDs. Two early Flutter
+listeners received each change once, and unsubscribing preserved the host
+page's listener. Each of two resets redisplayed the notice exactly once.
+
+## P1 — additional APIs (deferred)
 
 - [ ] **WEB-05** Confirm the Web SDK contract, then implement `showNotice` and
   `hideNotice`; test visibility and event order.
@@ -30,13 +44,6 @@ repeating it returned `false`. The real-notice run is separate from CI.
   and localized names/descriptions.
 - [ ] **WEB-08** Verify `getVendor` across IAB, custom and Didomi namespaces.
   Distinguish source IDs for lookup from unprefixed Didomi IDs for consent.
-- [ ] **WEB-09** Handle absent partner names in the example. Show a stable ID
-  when no documented name is available, never the literal `null`.
-- [ ] **WEB-10** Verify native Web vendor subscription and removal signatures,
-  early registration, multiple listeners, and cleanup before switching from
-  the current `consent.changed` comparison.
-- [ ] **WEB-11** Clarify `reset()` behavior with Didomi. On the test notice,
-  collection became necessary immediately but the banner returned on reload.
 
 ## P2 — repeatable live checks
 
