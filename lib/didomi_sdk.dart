@@ -12,6 +12,7 @@ import 'package:didomi_sdk/parameters/didomi_user_parameters.dart';
 import 'package:didomi_sdk/parameters/didomi_widget_parameters.dart';
 import 'package:didomi_sdk/parameters/user_auth_params.dart';
 import 'package:didomi_sdk/transactions/current_user_status_transaction.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 import 'constants.dart';
@@ -45,7 +46,7 @@ class DidomiSdk {
         "remoteConfigurationURL": remoteConfigurationURL,
         "providerId": providerId,
         "disableDidomiRemoteConfig": disableDidomiRemoteConfig,
-        "languageCode": languageCode ?? Platform.localeName,
+        "languageCode": languageCode ?? (kIsWeb ? null : Platform.localeName),
         "noticeId": noticeId,
         "androidTvNoticeId": androidTvNoticeId,
         "androidTvEnabled": androidTvEnabled,
@@ -55,6 +56,10 @@ class DidomiSdk {
       });
 
   /// Initialize the SDK by using a `DidomiInitializeParameters` object
+  ///
+  /// On web the Didomi Console tag in the page's head configures and loads
+  /// the SDK. This attaches Flutter to that instance. Wait for [onReady]
+  /// before reading consent, even after this future has completed.
   static Future<void> initializeWithParameters(DidomiInitializeParameters didomiInitializeParameters) async =>
       await _channel.invokeMethod("initializeWithParameters", {
         "jsonDidomiInitializeParameters": didomiInitializeParameters.toJson(),
@@ -109,12 +114,14 @@ class DidomiSdk {
     return result;
   }
 
-  /// Reset user consents
+  /// Reset user consents. On web a successful reset notifies active
+  /// [EventListener.onConsentChanged] listeners even when the SDK is silent.
   static Future<void> reset() async {
     await _channel.invokeMethod('reset');
   }
 
   /// Setup the UI and show the notice if needed
+  /// On web the page's Didomi SDK manages the notice automatically.
   static Future<void> setupUI() async {
     await _channel.invokeMethod('setupUI');
   }
@@ -256,7 +263,9 @@ class DidomiSdk {
     return CurrentUserStatus.fromJson(result);
   }
 
-  /// Set the current user consent status as a CurrentUserStatus object
+  /// Replaces the current user choices. Missing purpose or vendor maps are
+  /// treated as empty, so omitted choices can be cleared. To change only
+  /// specific choices, use [openCurrentUserStatusTransaction] instead.
   static Future<bool> setCurrentUserStatus(CurrentUserStatus currentUserStatus) async =>
       await _channel.invokeMethod("setCurrentUserStatus", {
         "purposes": currentUserStatus.purposesAsJson(),
@@ -321,14 +330,17 @@ class DidomiSdk {
     return EntitiesHelper.toVendors(result);
   }
 
-  /// Get a purpose by its id.
+  /// Returns a required purpose, or null if it is not part of the notice.
+  /// On web, untranslated SDK keys yield null names or descriptions.
   static Future<Purpose?> getPurpose(String purposeId) async {
     final dynamic result = await _channel.invokeMethod("getPurpose", {"purposeId": purposeId});
     if (result == null) return null;
     return Purpose.fromJson(result);
   }
 
-  /// Get a vendor by its id.
+  /// Returns a required vendor, or null if it is not part of the notice.
+  /// On web, lookups accept Didomi IDs, source IDs and IAB IDs. Use the
+  /// returned [Vendor.id] for consent operations and status listeners.
   static Future<Vendor?> getVendor(String vendorId) async {
     final dynamic result = await _channel.invokeMethod("getVendor", {"vendorId": vendorId});
     if (result == null) return null;

@@ -30,6 +30,8 @@ class EventsHandler {
 
   handleDidomiEvent(dynamic event) {
     final String eventType = event["type"].toString();
+    // A listener may remove itself while an event is being dispatched.
+    final listeners = this.listeners.toList(growable: false);
 
     switch (eventType) {
       /// Ready events
@@ -313,7 +315,7 @@ class EventsHandler {
       case "onVendorStatusChanged":
         final VendorStatus vendorStatus = VendorStatus.fromJson(event["vendorStatus"]);
         final List<Function(VendorStatus)> callbacks = vendorStatusListeners[vendorStatus.id] ?? [];
-        for (var callback in callbacks) {
+        for (var callback in callbacks.toList()) {
           callback(vendorStatus);
         }
         break;

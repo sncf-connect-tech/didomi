@@ -2,6 +2,7 @@ import 'package:didomi_sdk/didomi_sdk.dart';
 import 'package:didomi_sdk/events/event_listener.dart';
 import 'package:didomi_sdk/log_level.dart';
 import 'package:didomi_sdk_example/events_helper.dart';
+import 'package:didomi_sdk_example/web_sample.dart';
 import 'package:didomi_sdk_example/widgets/get_applicable_regulation.dart';
 import 'package:didomi_sdk_example/widgets/get_applicable_regulation_configuration.dart';
 import 'package:didomi_sdk_example/widgets/get_vendor_count.dart';
@@ -23,6 +24,7 @@ import 'package:didomi_sdk_example/widgets/get_vendor.dart';
 import 'package:didomi_sdk_example/widgets/set_user.dart';
 import 'package:didomi_sdk_example/widgets/set_user_status_globally.dart';
 import 'package:didomi_sdk_example/widgets/update_selected_language.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'widgets/check_consent.dart';
@@ -59,7 +61,7 @@ class MyApp extends StatelessWidget {
         theme: ThemeData(
           primarySwatch: Colors.blue,
         ),
-        home: MyHomePage(title: "Flutter Demo Home Page"),
+        home: kIsWeb ? WebSample() : MyHomePage(title: "Flutter Demo Home Page"),
       );
 }
 

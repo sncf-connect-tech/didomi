@@ -1,11 +1,16 @@
 import "dart:io";
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Log level in the native sdk
 enum LogLevel { verbose, debug, info, warn, error }
 
 extension LogLevelExtension on LogLevel {
   /// Get Platform specific level value
   int get platformLevel {
+    if (kIsWeb) {
+      throw UnsupportedError('Didomi SDK log levels are native-only.');
+    }
     if (Platform.isAndroid) {
       return androidLevel;
     } else if (Platform.isIOS) {
@@ -33,8 +38,6 @@ extension LogLevelExtension on LogLevel {
       case LogLevel.error:
         return 6; // Log.ERROR (6)
 
-      default:
-        return 2; // Log.VERBOSE (2)
     }
   }
 
@@ -54,8 +57,6 @@ extension LogLevelExtension on LogLevel {
       case LogLevel.error:
         return 17; // OSLogType.fault (17)
 
-      default:
-        return 1; // OSLogType.info (1)
     }
   }
 }
