@@ -10,6 +10,7 @@ class WebEvents {
   final _callbacks = <String, JSFunction>{};
   final _vendors = <String, _VendorWatch>{};
   DidomiJs? _sdk;
+  bool _resetting = false;
 
   static const _simpleEvents = {
     'notice.shown': 'onShowNotice',
@@ -35,13 +36,12 @@ class WebEvents {
     for (final entry in _vendors.entries) {
       _subscribe(entry.key, entry.value);
     }
-    refreshVendorFlags(notify: false);
+    _refreshVendorFlags(notify: false);
     for (final event in _simpleEvents.entries) {
       _listen(event.key, (_) => _send({'type': event.value}));
     }
     _listen('consent.changed', (_) {
-      _send({'type': 'onConsentChanged'});
-      refreshVendorFlags();
+      if (!_resetting) _consentChanged();
     });
     for (final action in ['Agree', 'Disagree']) {
       _listen('preferences.clickpurpose${action.toLowerCase()}', (data) {
@@ -59,6 +59,23 @@ class WebEvents {
         });
       });
     }
+  }
+
+  // The SDK may or may not emit consent.changed during reset. Publish once
+  // after the reset, when consumers can read the cleared status.
+  void reset(DidomiJs sdk) {
+    _resetting = true;
+    try {
+      sdk.reset();
+    } finally {
+      _resetting = false;
+    }
+    _consentChanged();
+  }
+
+  void _consentChanged() {
+    _send({'type': 'onConsentChanged'});
+    _refreshVendorFlags();
   }
 
   void _listen(String name, void Function(JSAny?) handler) {
@@ -128,7 +145,7 @@ class WebEvents {
 
   // SDKs without a removable vendor listener need a snapshot on consent
   // changes and on reset, which does not always emit consent.changed.
-  void refreshVendorFlags({bool notify = true}) {
+  void _refreshVendorFlags({bool notify = true}) {
     final fallback = _vendors.entries.where((entry) => entry.value.index == null);
     if (fallback.isEmpty) {
       return;

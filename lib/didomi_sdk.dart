@@ -114,7 +114,8 @@ class DidomiSdk {
     return result;
   }
 
-  /// Reset user consents
+  /// Reset user consents. On web a successful reset notifies active
+  /// [EventListener.onConsentChanged] listeners even when the SDK is silent.
   static Future<void> reset() async {
     await _channel.invokeMethod('reset');
   }

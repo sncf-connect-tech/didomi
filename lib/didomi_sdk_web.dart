@@ -34,10 +34,20 @@ class DidomiSdkWeb {
 
   void _onListen() {
     final sdk = _sdk;
-    if (sdk != null) {
-      _events.attach(sdk);
-    }
+    if (sdk != null && !_attach(sdk)) return;
     _flushCallbacks();
+  }
+
+  // Both init orders must roll back partial subscriptions on failure.
+  bool _attach(DidomiJs sdk) {
+    try {
+      _events.attach(sdk);
+      return true;
+    } catch (error) {
+      _events.detach();
+      _fail('Could not subscribe to Didomi Web SDK events: $error');
+      return false;
+    }
   }
 
   // PluginEventChannel subscribes asynchronously. A ready callback may run
@@ -66,6 +76,7 @@ class DidomiSdkWeb {
       return;
     }
     _error = null;
+    _pendingLifecycle = null;
     _timeout = Timer(const Duration(seconds: 20), () {
       _fail('Timed out waiting for Didomi. Check the Web notice tag in the page head.');
     });
@@ -82,15 +93,7 @@ class DidomiSdkWeb {
     }
     _timeout?.cancel();
     _timeout = null;
-    try {
-      if (_stream.hasListener) {
-        _events.attach(sdk);
-      }
-    } catch (error) {
-      _events.detach();
-      _fail('Could not subscribe to Didomi Web SDK events: $error');
-      return;
-    }
+    if (_stream.hasListener && !_attach(sdk)) return;
     _error = null;
     _sdk = sdk;
     _pendingLifecycle = {'type': 'onReady'};
@@ -100,6 +103,7 @@ class DidomiSdkWeb {
   void _fail(String message) {
     _timeout?.cancel();
     _timeout = null;
+    _sdk = null;
     _error = message;
     _pendingLifecycle = {'type': 'onError', 'message': message};
     _flushCallbacks();
@@ -208,8 +212,7 @@ class DidomiSdkWeb {
       case 'getNonIabVendorCount':
         return sdk.getRequiredVendors().toDart.length - sdk.getRequiredVendors('iab').toDart.length;
       case 'reset':
-        sdk.reset();
-        _events.refreshVendorFlags();
+        _events.reset(sdk);
         if (sdk.canShowNotice) sdk.showNoticeIfNeeded();
         return null;
     }

@@ -37,6 +37,7 @@ void main() {
     'featureIds': [12, '0012'],
   };
   var registrations = 0;
+  var resetEmitsChange = false;
   final sdk = {
     'on': ((String name, JSFunction callback) {
       callbacks[name] = callback;
@@ -58,6 +59,7 @@ void main() {
     'reset': (() {
       partnerEnabled = false;
       calls.add('reset');
+      if (resetEmitsChange) callbacks['consent.changed']?.callAsFunction();
     }).toJS,
     'setCurrentUserStatus': ((JSObject data) {
       final choices = data.dartify() as Map;
@@ -134,6 +136,7 @@ void main() {
     analyticsEnabled = true;
     partnerEnabled = false;
     language = 'fr-CA';
+    resetEmitsChange = false;
     vendors = [iabVendor];
   });
 
@@ -198,6 +201,7 @@ void main() {
     expect((await DidomiSdk.getVendor('shop'))!.name, 'My shop');
     expect((await DidomiSdk.getVendor('755'))!.id, 'search');
     expect((await DidomiSdk.getVendor('search'))!.namespaces!.iab2, '755');
+    expect(await DidomiSdk.requiredVendorIds, ['partner', 'shop', 'search']);
     expect(await DidomiSdk.getVendor('unknown'), isNull);
 
     // A canonical vendor ID takes precedence over another vendor's numeric alias.
@@ -323,6 +327,37 @@ void main() {
     callbacks['consent.changed']!.callAsFunction();
     await Future<void>.delayed(Duration.zero);
     expect(observed, ['shown', 'statistics', 'changed', true, 'changed']);
+  });
+
+  for (final emits in [true, false]) {
+    test('reset notifies once with cleared choices (SDK emits change: $emits)', () async {
+      partnerEnabled = true;
+      resetEmitsChange = emits;
+      final observed = <bool>[];
+      final listener = EventListener();
+      listener.onConsentChanged = () async {
+        final status = await DidomiSdk.currentUserStatus;
+        observed.add(status.vendors!['partner']!.enabled);
+      };
+      DidomiSdk.addEventListener(listener);
+      addTearDown(() => DidomiSdk.removeEventListener(listener));
+      await Future<void>.delayed(Duration.zero);
+      await DidomiSdk.reset();
+      await Future<void>.delayed(Duration.zero);
+      expect(observed, [false]);
+    });
+  }
+
+  test('rejects unsupported initialization even if the SDK is already ready', () async {
+    for (final invalid in [
+      DidomiInitializeParameters(apiKey: '', isUnderage: true),
+      DidomiInitializeParameters(apiKey: '', handleConsentUIAutomatically: false),
+      DidomiInitializeParameters(apiKey: '', disableDidomiRemoteConfig: true),
+    ]) {
+      await expectLater(DidomiSdk.initializeWithParameters(invalid),
+          throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'unsupported_configuration')));
+    }
+    expect(await DidomiSdk.isReady, isTrue);
   });
 
   test('rejects unsupported operations without changing consent', () async {

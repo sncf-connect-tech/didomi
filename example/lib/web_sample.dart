@@ -28,17 +28,20 @@ class _WebSampleState extends State<WebSample> {
     _listener.onConsentChanged = _refresh;
     _listener.onError = _showError;
     DidomiSdk.addEventListener(_listener);
-    _initialize();
+    _run(_initialize);
   }
 
   Future<void> _initialize() async {
+    // The API key in the Web tag takes precedence over this mobile parameter.
+    await DidomiSdk.initializeWithParameters(DidomiInitializeParameters(apiKey: ''));
+    await DidomiSdk.setupUI();
+    // Returning to this screen after initialization does not emit onReady.
+    if (await DidomiSdk.isReady) await _refresh();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
     try {
-      // The API key in the Web tag takes precedence over this mobile parameter.
-      await DidomiSdk.initializeWithParameters(DidomiInitializeParameters(apiKey: ''));
-      await DidomiSdk.setupUI();
-      if (await DidomiSdk.isReady) {
-        await _refresh();
-      }
+      await action();
     } on PlatformException catch (error) {
       _showError(error.message ?? error.code);
     }
@@ -50,55 +53,47 @@ class _WebSampleState extends State<WebSample> {
     }
   }
 
-  Future<void> _refresh() async {
-    try {
-      final status = await DidomiSdk.currentUserStatus;
-      if (mounted) {
-        setState(() {
-          _status = status;
-          _error = null;
-        });
-      }
-    } on PlatformException catch (error) {
-      _showError(error.message ?? error.code);
-    }
-  }
+  Future<void> _refresh() => _run(() async {
+        final status = await DidomiSdk.currentUserStatus;
+        if (mounted) {
+          setState(() {
+            _status = status;
+            _error = null;
+          });
+        }
+      });
 
-  Future<void> _showDetails(String id, {required bool isVendor}) async {
-    try {
-      final lines = <String>[];
-      if (isVendor) {
-        final vendor = await DidomiSdk.getVendor(id);
-        if (vendor != null) {
-          lines.addAll([
-            if (vendor.name != null) vendor.name!,
-            if (vendor.namespaces?.iab2 != null) 'IAB: ${vendor.namespaces!.iab2}',
-            'Purposes: ${vendor.purposeIds.join(', ')}',
-          ]);
+  Future<void> _showDetails(String id, {required bool isVendor}) => _run(() async {
+        final lines = <String>[];
+        if (isVendor) {
+          final vendor = await DidomiSdk.getVendor(id);
+          if (vendor != null) {
+            lines.addAll([
+              if (vendor.name != null) vendor.name!,
+              if (vendor.namespaces?.iab2 != null) 'IAB: ${vendor.namespaces!.iab2}',
+              'Purposes: ${vendor.purposeIds.join(', ')}',
+            ]);
+          }
+        } else {
+          final purpose = await DidomiSdk.getPurpose(id);
+          if (purpose != null) {
+            lines.addAll([
+              if (purpose.name != null) purpose.name!,
+              purpose.descriptionText ?? 'No translated description provided by the Web SDK.',
+            ]);
+          }
         }
-      } else {
-        final purpose = await DidomiSdk.getPurpose(id);
-        if (purpose != null) {
-          lines.addAll([
-            if (purpose.name != null) purpose.name!,
-            purpose.descriptionText ?? 'No translated description provided by the Web SDK.',
-          ]);
-        }
-      }
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(id),
-          scrollable: true,
-          content: Text(lines.isEmpty ? 'Not found in the current notice.' : lines.join('\n')),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
-        ),
-      );
-    } on PlatformException catch (error) {
-      _showError(error.message ?? error.code);
-    }
-  }
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(id),
+            scrollable: true,
+            content: Text(lines.isEmpty ? 'Not found in the current notice.' : lines.join('\n')),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+          ),
+        );
+      });
 
   @override
   void dispose() {
@@ -124,14 +119,11 @@ class _WebSampleState extends State<WebSample> {
               ] else ...[
                 Text('Regulation: ${status.regulation}'),
                 ElevatedButton(
-                  onPressed: () => DidomiSdk.showPreferences(),
+                  onPressed: () => _run(DidomiSdk.showPreferences),
                   child: const Text('Manage consent'),
                 ),
                 TextButton(
-                  onPressed: () async {
-                    await DidomiSdk.reset();
-                    await _refresh();
-                  },
+                  onPressed: () => _run(DidomiSdk.reset),
                   child: const Text('Reset consent'),
                 ),
                 ExpansionTile(
@@ -142,14 +134,14 @@ class _WebSampleState extends State<WebSample> {
                 GetRequiredVendors(),
                 const Text('Select a purpose or vendor to see its details.'),
                 const Text('Purposes'),
-                for (final purpose in status.purposes!.values)
+                for (final purpose in status.purposes?.values ?? const <PurposeStatus>[])
                   ListTile(
                     title: Text(purpose.id),
                     trailing: Text(purpose.enabled ? 'Enabled' : 'Disabled'),
                     onTap: () => _showDetails(purpose.id, isVendor: false),
                   ),
                 const Text('Vendors'),
-                for (final vendor in status.vendors!.values)
+                for (final vendor in status.vendors?.values ?? const <VendorStatus>[])
                   ListTile(
                     title: Text(vendor.id),
                     trailing: Text(vendor.enabled ? 'Enabled' : 'Disabled'),

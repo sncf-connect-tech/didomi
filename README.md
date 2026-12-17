@@ -80,8 +80,8 @@ Provide a way to reopen the preferences, for example a button calling
 - `reset()` clears consent. If choices are needed again and neither the notice
   nor preferences are visible, the plugin asks the Web SDK to redisplay the
   notice when the required UI methods are available. The notice configuration
-  still applies. Read `currentUserStatus` after reset: the Web SDK may not
-  emit `consent.changed` for this operation.
+  still applies. Active Flutter listeners receive a single `onConsentChanged`
+  after reset, whether or not the Web SDK emits `consent.changed`.
 - Use the unprefixed Didomi ID for vendor listeners. Listeners registered before
   readiness are attached once the SDK is ready. Flutter shares a single SDK
   subscription per vendor. `removeVendorStatusListener(id)` removes all Flutter

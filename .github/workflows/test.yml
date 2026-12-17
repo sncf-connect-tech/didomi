@@ -1,6 +1,6 @@
-name: Test Android & iOS
+name: Test Android, iOS & Web
 
-# Trigger the workflow manually or after push a commit
+# Trigger the workflow manually or on pull requests
 on: [ pull_request, workflow_dispatch ]
 
 concurrency:
@@ -33,6 +33,29 @@ jobs:
       # Consider passing '--fatal-infos' for slightly stricter analysis.
       - name: Analyze project source
         run: flutter analyze --no-fatal-infos
+
+  web:
+    name: Testing Web
+    needs: analyse
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Test shared event handler
+        run: flutter test test/events_handler_test.dart
+
+      - name: Test Web (JavaScript)
+        run: flutter test --platform chrome test/web
+
+      - name: Test Web (WebAssembly)
+        run: flutter test --platform chrome --wasm test/web
 
   # job responsible for running Flutter tests on iOS devices
   ios:

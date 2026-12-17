@@ -42,21 +42,26 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
   build_web:
-    name: Test and build Web
+    name: Build for Web
     needs: analyse
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v6
       - uses: subosito/flutter-action@v2
         with:
           channel: "stable"
-      - run: flutter pub get
-      - run: flutter test --platform chrome test/web
-      - run: flutter test --platform chrome --wasm test/web
-      - run: flutter build web --no-deprecated-js-interop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Web Sample (JavaScript)
         working-directory: ./example
-      - run: flutter build web --wasm
+        run: flutter build web --no-deprecated-js-interop
+
+      - name: Build Web Sample (WebAssembly)
         working-directory: ./example
+        run: flutter build web --wasm --no-deprecated-js-interop
 
   build_android:
     name: Build for Android
@@ -140,7 +145,7 @@ jobs:
 
   publish:
     name: Publish Flutter SDK (DRY RUN)
-    needs: [ build_ios, build_android ]
+    needs: [ build_ios, build_android, build_web ]
     runs-on: ubuntu-latest
 
     steps:
